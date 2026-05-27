@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý Người dùng - MSSV: 2201399</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        /* 2.10. CSS STYLING  */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { margin-bottom: 20px; color: #333; text-align: center; }
+        
+        .search-bar { margin-bottom: 15px; }
+        .search-bar input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ddd; border-radius: 4px; }
+        .btn-add { background: #4CAF50; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin-bottom: 20px; font-weight: bold; }
+        
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { padding: 12px; text-align: left; border: 1px solid #ddd; }
+        th { background: #4CAF50; color: white; }
+        tr:nth-child(even) { background: #f9f9f9; }
+        
+        button { padding: 6px 12px; margin: 0 2px; cursor: pointer; border-radius: 4px; border: none; }
+        .btn-delete { background: #f44336; color: white; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+
+        .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 25px; border-radius: 8px; width: 400px; }
+        .modal-content h3 { margin-bottom: 15px; }
+        .modal-content label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .modal-content input { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        .error { color: red; font-size: 12px; margin-bottom: 10px; }
+        .modal-actions { text-align: right; margin-top: 15px; }
+
+        @media (max-width: 768px) {
+            table { display: block; overflow-x: auto; font-size: 14px; }
+            .modal-content { width: 90%; }
+            button { min-width: 44px; min-height: 44px; } 
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+
+        function SearchBar({ value, onChange }) {
+            const [innerValue, setInnerValue] = React.useState(value);
+            React.useEffect(() => {
+                const timer = setTimeout(() => onChange(innerValue), 500);
+                return () => clearTimeout(timer);
+            }, [innerValue]);
+            return (
+                <div className="search-bar">
+                    <input type="text" placeholder="Tìm theo tên, email, địa chỉ..." 
+                           value={innerValue} onChange={(e) => setInnerValue(e.target.value)} />
+                </div>
+            );
+        }
+
+        function UserTable({ users, page, limit, onEdit, onDelete }) {
+            const handleDelete = (id, name) => {
+                if (window.confirm(`Bạn có chắc muốn xóa "${name}"?`)) {
+                    fetch(`http://localhost:3001/api/users/${id}`, { method: "DELETE" })
+                        .then(res => res.json())
+                        .then(data => { 
+                            if (data.error) alert("Lỗi: " + data.error);
+                            else { alert(data.message); onDelete(); }
+                        })
+                        .catch(() => alert("❌ Lỗi: Không kết nối được Máy chủ hoặc Cơ sở dữ liệu"));
+                }
+            };
+            return (
+                <table>
+                    <thead>
+                        <tr>
+                            <th>STT</th><th>Họ tên</th><th>Tuổi</th><th>Email</th><th>Địa chỉ</th><th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {users.length === 0 ? <tr><td colSpan="6" style={{textAlign:'center'}}>Không có dữ liệu</td></tr> : 
+                        users.map((user, index) => (
+                            <tr key={user._id}>
+                                <td>{(page - 1) * limit + index + 1}</td>
+                                <td>{user.name}</td><td>{user.age}</td><td>{user.email}</td><td>{user.address || "-"}</td>
+                                <td>
+                                    <button onClick={() => onEdit(user)}>Sửa</button>
+                                    <button className="btn-delete" onClick={() => handleDelete(user._id, user.name)}>Xóa</button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            );
+        }
+
+        function Pagination({ page, totalPages, limit, onPageChange, onLimitChange }) {
+            return (
+                <div className="pagination">
+                    <div>
+                        Hiển thị: 
+                        <select value={limit} onChange={(e) => onLimitChange(Number(e.target.value))}>
+                            <option value="3">3</option><option value="5">5</option><option value="10">10</option>
+                        </select> dòng/trang
+                    </div>
+                    <div>
+                        <button disabled={page === 1} onClick={() => onPageChange(page - 1)}>Prev</button>
+                        <span style={{margin: '0 10px'}}>Trang {page}/{totalPages || 1}</span>
+                        <button disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>Next</button>
+                    </div>
+                </div>
+            );
+        }
+
+        function UserModal({ user, onClose, onSave }) {
+            const [formData, setFormData] = React.useState(user || { name: "", age: "", email: "", address: "" });
+            const [errors, setErrors] = React.useState({});
+
+            const validate = () => {
+                const e = {};
+                if (!formData.name || formData.name.trim().length < 2) e.name = "Tên phải >= 2 ký tự";
+                if (formData.age === "" || formData.age < 0) e.age = "Tuổi phải >= 0";
+                if (!formData.email || !formData.email.includes("@") || !formData.email.includes(".")) e.email = "Email không hợp lệ";
+                setErrors(e);
+                return Object.keys(e).length === 0;
+            };
+
+            const handleSubmit = () => {
+                if (!validate()) return;
+                const url = user ? `http://localhost:3001/api/users/${user._id}` : 'http://localhost:3001/api/users';
+                const method = user ? "PUT" : "POST";
+                
+                fetch(url, {
+                    method,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(formData)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        alert("Lỗi: " + data.error); // Hiển thị lỗi từ backend (vd: Email đã tồn tại)
+                    } else { 
+                        alert(data.message); 
+                        onSave(); 
+                    }
+                })
+                .catch(() => alert("❌ Lỗi: Không kết nối được Máy chủ hoặc Cơ sở dữ liệu")); // Xử lý khi Backend tắt
+            };
+
+            return (
+                <div className="modal-overlay" onClick={onClose}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <h3>{user ? "Sửa người dùng" : "Thêm người dùng"}</h3>
+                        <label>Họ tên *</label>
+                        <input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+                        {errors.name && <p className="error">{errors.name}</p>}
+                        
+                        <label>Tuổi *</label>
+                        <input type="number" value={formData.age} onChange={e => setFormData({...formData, age: e.target.value})} />
+                        {errors.age && <p className="error">{errors.age}</p>}
+
+                        <label>Email *</label>
+                        <input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                        {errors.email && <p className="error">{errors.email}</p>}
+
+                        <label>Địa chỉ</label>
+                        <input value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
+                        
+                        <div className="modal-actions">
+                            <button className="btn-add" style={{margin:0}} onClick={handleSubmit}>Lưu</button>
+                            <button onClick={onClose}>Hủy</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function App() {
+            const [users, setUsers] = React.useState([]);
+            const [page, setPage] = React.useState(1);
+            const [limit, setLimit] = React.useState(5);
+            const [search, setSearch] = React.useState("");
+            const [total, setTotal] = React.useState(0);
+            const [totalPages, setTotalPages] = React.useState(0);
+            const [showModal, setShowModal] = React.useState(false);
+            const [editingUser, setEditingUser] = React.useState(null);
+            const [connectionError, setConnectionError] = React.useState(null);
+
+            const fetchUsers = () => {
+                fetch(`http://localhost:3001/api/users?page=${page}&limit=${limit}&search=${search}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.error) {
+                            setConnectionError(data.error);
+                            setUsers([]);
+                        } else {
+                            setConnectionError(null);
+                            setUsers(data.data);
+                            setTotal(data.total);
+                            setTotalPages(data.totalPages);
+                        }
+                    })
+                    .catch(() => {
+                        setConnectionError("❌ Lỗi: Không kết nối được Máy chủ hoặc Cơ sở dữ liệu");
+                        setUsers([]);
+                    });
+            };
+
+            React.useEffect(() => { fetchUsers(); }, [page, limit, search]);
+
+            return (
+                <div className="container">
+                    <h1>Quản lý Người dùng</h1>
+                    {connectionError && (
+                        <div style={{
+                            backgroundColor: '#ffebee', 
+                            color: '#c62828', 
+                            padding: '12px', 
+                            borderRadius: '4px', 
+                            marginBottom: '15px',
+                            border: '1px solid #ef5350'
+                        }}>
+                            {connectionError}
+                        </div>
+                    )}
+                    <SearchBar value={search} onChange={(val) => { setSearch(val); setPage(1); }} />
+                    <button className="btn-add" onClick={() => { setEditingUser(null); setShowModal(true); }}>+ Thêm người dùng</button>
+                    
+                    <UserTable users={users} page={page} limit={limit} onEdit={(u) => { setEditingUser(u); setShowModal(true); }} onDelete={fetchUsers} />
+
+                    <Pagination page={page} totalPages={totalPages} limit={limit} onPageChange={setPage} onLimitChange={(l) => { setLimit(l); setPage(1); }} />
+
+                    {showModal && <UserModal user={editingUser} onClose={() => setShowModal(false)} onSave={() => { fetchUsers(); setShowModal(false); }} />}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById("root"));
+        root.render(<App />);
+    </script>
+</body>
+</html>
