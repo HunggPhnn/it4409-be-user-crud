@@ -1,3 +1,6 @@
+// --- THÊM CODE: Cấu hình package dotenv ở ngay dòng đầu tiên để đọc file .env ---
+require("dotenv").config({ quiet: true }); 
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -6,8 +9,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Kết nối MongoDB
-mongoose.connect("mongodb://lamdb:it4409-2026A@ac-xkinmm3-shard-00-00.jpbdhon.mongodb.net:27017,ac-xkinmm3-shard-00-01.jpbdhon.mongodb.net:27017,ac-xkinmm3-shard-00-02.jpbdhon.mongodb.net:27017/it4409-db?ssl=true&replicaSet=atlas-12xdrq-shard-0&authSource=admin&appName=Cluster0")
+// --- SỬA CODE: Kết nối MongoDB sử dụng biến môi trường process.env.MONGO_URI ---
+mongoose.connect(process.env.MONGO_URI) 
   .then(() => console.log("Kết nối MongoDB Atlas thành công!"))
   .catch((err) => console.error("Lỗi kết nối MongoDB:", err));
 
@@ -109,4 +112,6 @@ app.delete("/api/users/:id", async (req, res) => {
   }
 });
 
-app.listen(3001, () => console.log("Server running on http://localhost:3001"));
+// --- SỬA CODE: Sử dụng PORT linh hoạt từ biến môi trường hoặc mặc định cổng 3001 ---
+const PORT = process.env.PORT || 3001; 
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
